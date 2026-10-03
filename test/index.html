@@ -278,6 +278,10 @@ textarea{min-height:72px;resize:vertical}
 .reg-side ul{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px;color:var(--ink-soft);font-size:.95rem;border-top:1px dashed var(--ink-soft);padding-top:12px}
 .reg-side li{display:flex;gap:10px}
 .reg-side li::before{content:"✓";color:var(--red);font-weight:700}
+.dress{display:flex;align-items:center;gap:14px;margin-top:18px;padding:14px 16px;border-radius:12px;background:var(--bg-2);border:1px solid var(--line);border-left:4px solid var(--red)}
+.dress svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--red);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dress b{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:1.05rem;display:block}
+.dress span{color:var(--muted);font-size:.95rem}
 .notice{margin-top:14px;padding:12px 14px;border-radius:8px;background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.35);color:var(--yellow);font-size:.95rem}
 .ok{color:var(--green)}
 .err{color:#ff6b7a}
@@ -721,7 +725,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       <p class="lap">Distance <b>1 soirée</b> · Tours <b>30</b></p>
     </div>
     <ol class="prog">
-      <li><time>19:30</time><div><h3>Ouverture du paddock<small>Accueil</small></h3><p>Les pilotes arrivent, retrouvent leur écurie et font les premiers tours de piste autour du bar.</p></div></li>
+      <li><time>19:30</time><div><h3>Ouverture du paddock<small>Accueil</small></h3><p>Les pilotes arrivent habillés aux couleurs de leur écurie, retrouvent leurs coéquipiers et font les premiers tours de piste autour du bar.</p></div></li>
       <li><time>20:00</time><div><h3>Essais libres<small>Apéritif</small></h3><p>On règle la voiture, on teste les gommes et les bulles. Mise en grille progressive.</p></div></li>
       <li class="key"><time>21:00</time><div><h3>Extinction des feux<small>Dîner</small></h3><p>Le départ est donné. Personne ne cale, tout le monde passe le premier virage.</p></div></li>
       <li class="key"><time>23:00</time><div><h3>Podium<small>Gâteau</small></h3><p>Champagne secoué, bougies soufflées, hymne à la gloire des deux vainqueurs du jour.</p></div></li>
@@ -740,6 +744,10 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       <p class="lap">Écuries <b>11</b> · Pilotes <b>30</b> max par écurie</p>
     </div>
     <p class="lead">Choisissez l'écurie pour laquelle vous roulerez le 20 mars. Chacun fait ce qu'il veut : rejoignez vos amis, ou allez défier l'écurie d'en face. Le soir du Grand Prix, vous saurez qui sont vos coéquipiers.</p>
+    <div class="dress">
+      <svg viewBox="0 0 24 24"><path d="M8 3h8l4 4-3 3-1-1v12H8V9L7 10 3 7l5-4z"/><path d="M8 3a4 4 0 0 0 8 0"/></svg>
+      <div><b>Tenue obligatoire : les couleurs de votre écurie</b><span>Le 20 mars, chaque pilote vient habillé aux couleurs de l'écurie choisie ici. Rouge Ferrari, orange McLaren, vert Aston Martin : à vous de jouer, version élégante.</span></div>
+    </div>
     <div class="grid-summary">
       <span class="pill">Pilotes engagés : <b id="n-pilots">0</b></span>
       <span class="pill">Écuries représentées : <b id="n-teams">0</b> / 11</span>
@@ -783,6 +791,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
             <li>Cliquez sur une écurie dans la grille</li>
             <li>Indiquez votre prénom et votre nom</li>
             <li>Validez : un seul choix par personne, modifiable à tout moment</li>
+            <li>Le 20 mars, venez habillé aux couleurs de votre écurie</li>
           </ul>
         </div>
       </div>
@@ -1404,7 +1413,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
         if (res.entries) entries = res.entries;
         try { localStorage.setItem("gp30-entry", JSON.stringify(payload)); } catch(err){}
         renderTeams(); renderSide();
-        setStatus("Engagement confirmé : " + p1 + " roule pour " + selectedTeam + ".", "ok");
+        setStatus("Engagement confirmé : " + p1 + " roule pour " + selectedTeam + ". Le 20 mars, venez habillé aux couleurs de " + selectedTeam + ".", "ok");
       } else if (res && res.error === "full") {
         setStatus("Cette écurie vient d'afficher complet. Choisissez-en une autre.", "err"); loadEntries();
       } else {
