@@ -33,6 +33,10 @@ var PIT_HEADERS = ['Horodatage', 'Identifiant', 'Prénom', 'Nom', 'Temps (ms)'];
 var PHOTO_SHEET = 'Photos';
 var PHOTO_FOLDER = 'GP 30 ans - Photos';
 var PHOTO_HEADERS = ['Horodatage', 'Fichier', 'Photographe', 'Écurie', 'Déposant', 'Légende'];
+// Garde-fous contre les abus : au-delà, le script refuse poliment jusqu'à la fin de la période.
+var MAX_PIN_FAILS = 5;        // codes organisateur faux tolérés, puis blocage de 15 minutes (même le bon code)
+var MAX_PHOTOS_10MIN = 20;    // photos acceptées en 10 minutes, tous invités confondus
+var MAX_WRITES_10MIN = 60;    // engagements et chronos acceptés en 10 minutes, tous invités confondus
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.what === 'photos') return json_(photoList_());
@@ -46,10 +50,11 @@ function doPost(e) {
     if (!id) return json_({ ok: false, error: 'invalid' });
 
     if (body.action === 'admin_check') {
-      return json_({ ok: String(body.pin) === ADMIN_PIN, error: String(body.pin) === ADMIN_PIN ? undefined : 'pin' });
+      var okPin = pinOk_(body.pin);
+      return json_({ ok: okPin, error: okPin ? undefined : 'pin' });
     }
     if (body.action === 'admin_delete_photo') {
-      if (String(body.pin) !== ADMIN_PIN) return json_({ ok: false, error: 'pin' });
+      if (!pinOk_(body.pin)) return json_({ ok: false, error: 'pin' });
       var fid = clean_(body.target, 80);
       var psh = photoSheet_();
       var prows = psh.getDataRange().getValues();
@@ -63,6 +68,7 @@ function doPost(e) {
       var data = String(body.data || '');
       if (data.indexOf('base64,') >= 0) data = data.split('base64,')[1];
       if (!data || data.length > 12000000) return json_({ ok: false, error: 'invalid' });
+      if (!quota_('photos', MAX_PHOTOS_10MIN, 600)) return json_({ ok: false, error: 'busy' });
       var who = clean_(body.name, 60) || 'Pilote anonyme';
       var team = clean_(body.team, 40);
       var caption = clean_(body.caption, 140);
@@ -75,7 +81,7 @@ function doPost(e) {
       return json_(photoList_());
     }
     if (body.action === 'admin_delete' || body.action === 'admin_delete_pit') {
-      if (String(body.pin) !== ADMIN_PIN) return json_({ ok: false, error: 'pin' });
+      if (!pinOk_(body.pin)) return json_({ ok: false, error: 'pin' });
       var target = clean_(body.target, 64);
       var tsh = body.action === 'admin_delete' ? sheet_() : pitSheet_();
       var trows = tsh.getDataRange().getValues();
@@ -85,6 +91,7 @@ function doPost(e) {
       return json_(list_());
     }
 
+    if (body.action !== 'delete' && !quota_('ecritures', MAX_WRITES_10MIN, 600)) return json_({ ok: false, error: 'busy' });
     var lock = LockService.getScriptLock();
     lock.waitLock(8000);
     try {
@@ -232,4 +239,23 @@ function clean_(v, max) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* Code organisateur, avec blocage après MAX_PIN_FAILS essais faux (compteur gardé 15 minutes). */
+function pinOk_(pin) {
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('pin_fails') || 0);
+  if (fails >= MAX_PIN_FAILS) return false;
+  if (String(pin) === ADMIN_PIN) return true;
+  cache.put('pin_fails', String(fails + 1), 900);
+  return false;
+}
+
+/* Compteur simple : au plus max opérations par période (en secondes). */
+function quota_(key, max, seconds) {
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get(key) || 0);
+  if (n >= max) return false;
+  cache.put(key, String(n + 1), seconds);
+  return true;
 }
