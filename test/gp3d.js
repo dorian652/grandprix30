@@ -270,6 +270,114 @@ function sparkTexture() {
   return (SPARK = new THREE.CanvasTexture(sc));
 }
 
+
+/* ---------- Autocollants : logos d'écuries fournis, numéro 30, nom de l'invité ---------- */
+const LOGOS = { 'Ferrari': 'ferrari', 'McLaren': 'mclaren', 'Mercedes': 'mercedes', 'Red Bull Racing': 'redbull', 'Aston Martin': 'astonmartin',
+  'Alpine': 'alpine', 'Williams': 'williams', 'Haas': 'haas', 'Racing Bulls': 'racingbulls', 'Audi': 'audi', 'Cadillac': 'cadillac' };
+const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
+let DecalGeometry = null;
+async function decalKit() {
+  if (!DecalGeometry) DecalGeometry = (await import('./vendor/jsm/geometries/DecalGeometry.js')).DecalGeometry;
+  try { await document.fonts.ready; } catch (e) {}
+  return DecalGeometry;
+}
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  tex.userData.redraw = (...a) => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, ...a); tex.needsUpdate = true; };
+  tex.userData.redraw();
+  return tex;
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const STICKERS = {};
+function sticker(team) {
+  const key = LOGOS[team] ? team : 'L&L';
+  if (STICKERS[key]) return STICKERS[key];
+  let img = null;
+  const tex = canvasTex(512, 256, g => {
+    if (key === 'L&L') {
+      g.fillStyle = '#f2ede2'; roundRect(g, 6, 6, 500, 244, 46); g.fill();
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#c8102e'; g.font = '800 128px ' + FONT; g.fillText('L&L', 256, 112);
+      g.fillStyle = '#151210'; g.font = '700 46px ' + FONT; g.fillText('R A C I N G', 256, 196);
+    } else if (img) {
+      const k = Math.min(440 / img.width, 190 / img.height), w = img.width * k, h = img.height * k;
+      g.fillStyle = '#ffffff'; roundRect(g, 256 - w / 2 - 22, 128 - h / 2 - 22, w + 44, h + 44, 34); g.fill();
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 256 - img.width * k / 2, 128 - img.height * k / 2, img.width * k, img.height * k);
+    }
+  });
+  if (key !== 'L&L') {
+    img = new Image();
+    img.onload = () => tex.userData.redraw();
+    img.src = new URL('logos/' + LOGOS[key] + '.png', document.baseURI).href;
+  }
+  return (STICKERS[key] = tex);
+}
+let NUMBER = null;
+function numberTex() {
+  return NUMBER || (NUMBER = canvasTex(256, 256, g => {
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 120, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 10; g.strokeStyle = '#151210'; g.beginPath(); g.arc(128, 128, 106, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#151210'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 150px ' + FONT; g.fillText('30', 128, 138);
+  }));
+}
+const _rc = new THREE.Raycaster(), _dummy = new THREE.Object3D(), _inv = new THREE.Matrix4();
+// projette un autocollant sur la surface touchée par un rayon (repère du pivot du modèle)
+function stick(mesh, pivot, parent, from, dir, size, map, up) {
+  const o = pivot.localToWorld(new THREE.Vector3(...from));
+  const d = new THREE.Vector3(...dir).transformDirection(pivot.matrixWorld);
+  _rc.set(o, d);
+  const hit = _rc.intersectObject(mesh, false)[0];
+  if (!hit) return null;
+  _dummy.up.copy(up ? new THREE.Vector3(...up).transformDirection(pivot.matrixWorld) : new THREE.Vector3(0, 1, 0));
+  _dummy.position.copy(hit.point); _dummy.lookAt(hit.point.clone().sub(d)); _dummy.updateMatrix();
+  const geo = new DecalGeometry(mesh, hit.point, _dummy.rotation, new THREE.Vector3(...size));
+  parent.updateMatrixWorld(true);
+  geo.applyMatrix4(_inv.copy(parent.matrixWorld).invert());
+  const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.1 }));
+  parent.add(m);
+  return m;
+}
+function firstMesh(root) { let m = null; root.traverse(o => { if (!m && o.isMesh) m = o; }); return m; }
+// voiture : dans le repère du pivot, le nez est vers -X et les flancs vers ±Z
+async function decorateCar(pivot, parent) {
+  await decalKit();
+  const mesh = firstMesh(pivot); pivot.updateMatrixWorld(true);
+  const sides = [
+    stick(mesh, pivot, parent, [0.55, 0.45, 2.5], [0, 0, -1], [0.86, 0.43, 0.7], sticker()),
+    stick(mesh, pivot, parent, [0.55, 0.45, -2.5], [0, 0, 1], [0.86, 0.43, 0.7], sticker())
+  ].filter(Boolean);
+  stick(mesh, pivot, parent, [1.05, 3, 0], [0, -1, 0], [0.42, 0.42, 0.5], numberTex(), [0, 0, 1]);
+  stick(mesh, pivot, parent, [-1.6, 3, 0], [0, -1, 0], [0.3, 0.3, 0.45], numberTex(), [0, 0, 1]);
+  return { team(name) { const t = sticker(name); sides.forEach(m => { m.material.map = t; m.material.needsUpdate = true; }); } };
+}
+// casque : visière vers +Z (90°), arrière vers -Z (270°) ; logo sur les deux flancs, nom de l'invité à l'arrière, 30 sur le dessus
+const ray = (deg, y) => { const r = deg * Math.PI / 180; return [[Math.cos(r) * 2, y, Math.sin(r) * 2], [-Math.cos(r), 0, -Math.sin(r)]]; };
+async function decorateHelmet(pivot, parent) {
+  await decalKit();
+  const mesh = firstMesh(pivot); pivot.updateMatrixWorld(true);
+  let name = '';
+  const nameTex = canvasTex(640, 128, g => {
+    const txt = (name || 'Votre nom').toUpperCase();
+    g.font = '800 92px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(txt).width, k = Math.min(1, 600 / w);
+    g.save(); g.translate(320, 68); g.scale(k, 1);
+    g.lineWidth = 12; g.strokeStyle = 'rgba(21,18,16,.85)'; g.strokeText(txt, 0, 0);
+    g.fillStyle = '#ffffff'; g.fillText(txt, 0, 0); g.restore();
+  });
+  const sides = [
+    stick(mesh, pivot, parent, ...ray(-38, 0.84), [0.52, 0.26, 0.5], sticker()),
+    stick(mesh, pivot, parent, ...ray(218, 0.84), [0.52, 0.26, 0.5], sticker())
+  ].filter(Boolean);
+  stick(mesh, pivot, parent, ...ray(270, 0.62), [0.74, 0.15, 0.5], nameTex);
+  stick(mesh, pivot, parent, [-0.1, 3, 0], [0, -1, 0], [0.3, 0.3, 0.4], numberTex(), [1, 0, 0]);
+  return {
+    team(t) { const tx = sticker(t); sides.forEach(m => { m.material.map = tx; m.material.needsUpdate = true; }); },
+    name(n) { n = (n || '').trim(); if (n === name) return; name = n; nameTex.userData.redraw(); }
+  };
+}
+
 /* =========================================================
    1. Monoplace de la page d'accueil
    ========================================================= */
@@ -314,16 +422,18 @@ function heroCar(host) {
     body.add(pivot);
     const sz = pivot.userData.size;
     car.add(contactShadow(sz.z * 1.35, sz.x * 1.12, 0.9));
+    decorateCar(pivot, body).then(k => { kit = k; applyTeam(); }).catch(() => {});
     applyTeam();
     host.classList.add('ready');
     st.wake(); st.render();
   }).catch(() => host.classList.add('s3-off'));
 
   /* livrée : l'écurie choisie à l'inscription, ou celle qu'on essaie avec les pastilles */
-  let tryTeam = null;
+  let tryTeam = null, kit = null;
   function applyTeam() {
     if (!livery) return;
     const name = tryTeam === '' ? null : (tryTeam || savedTeam());
+    if (kit) kit.team(name);
     const color = (name && teamColor(name)) || LL_RED;
     livery.paint(color);
     if (label) label.textContent = name || 'L&L Racing';
@@ -430,17 +540,27 @@ function helmet(host) {
     if (livery) model.traverse(o => { if (o.isMesh) o.material.map = livery.texture; });
     lacquer(model, { clearcoat: 1, clearcoatRoughness: 0.05, env: 1.15 });
     const pivot = fit(model, 1.6);
-    pivot.rotation.y = 0.5;
+    pivot.rotation.y = 0.9;
     group.add(pivot);
+    decorateHelmet(pivot, group).then(k => { kit = k; paint(); }).catch(() => {});
     paint();
     host.classList.add('ready');
     st.wake(); st.render();
   }).catch(() => host.classList.add('s3-off'));
+  let kit = null;
+  const nameInput = document.getElementById('f-p1');
+  function pilotName() {
+    const v = nameInput && nameInput.value.trim();
+    if (v) return v;
+    try { const e = JSON.parse(localStorage.getItem('gp30-entry') || 'null'); return (e && e.pilot1) || ''; } catch (e) { return ''; }
+  }
+  if (nameInput) nameInput.addEventListener('input', () => { if (kit) { kit.name(pilotName()); st.render(); } });
   function paint() {
     if (!livery) return;
     const name = selectedTeam() || savedTeam();
     const color = (name && teamColor(name)) || LL_RED;
     livery.paint(color);
+    if (kit) { kit.team(name); kit.name(pilotName()); }
     if (cap) cap.textContent = name || 'L&L Racing';
     st.yaw += 0.0001; st.render();
   }
@@ -556,8 +676,12 @@ function pitCar(host) {
       b.style.top = ((1 - tmp.y) / 2 * 100).toFixed(2) + '%';
     });
   }
+  let kit = null;
   function paint() {
     if (!livery) return;
+    const lab = document.getElementById('pit-team');
+    const nm = lab ? lab.textContent.replace(/^\s*Stand\s*/i, '').trim() : '';
+    if (kit) kit.team(LOGOS[nm] ? nm : null);
     const c = getComputedStyle(host).color;
     livery.paint('#' + new THREE.Color(c).getHexString());
     st.render();
@@ -570,6 +694,7 @@ function pitCar(host) {
     pivot.rotation.y = Math.PI;
     body.add(pivot);
     car.add(contactShadow(5.4, 2.3, 0.85));
+    decorateCar(pivot, body).then(k => { kit = k; paint(); }).catch(() => {});
     ready = true; paint(); placeButtons();
     host.classList.add('ready');
     st.wake(); st.render();
