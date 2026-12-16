@@ -426,6 +426,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   .two{grid-template-columns:1fr}
   .pitwall .mark{display:none}
 }
+@media (max-width:420px){.marshals{gap:8px;padding-inline:0}.mshl{width:calc((100% - 24px)/4)}.mshl span{letter-spacing:.12em;font-size:.62rem}}
 @media (max-width:480px){
   .flags{grid-template-columns:1fr}
   .teams{grid-template-columns:1fr 1fr}
@@ -440,6 +441,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
 }
 .testband{position:sticky;top:0;z-index:100;background:#f5c518;color:#151210;text-align:center;font-family:"Barlow Condensed",sans-serif;font-weight:800;letter-spacing:.2em;text-transform:uppercase;font-size:.8rem;padding:6px 10px}.testband a{color:#151210}
 </style>
+<link rel="stylesheet" href="test/gp3d.css?v=f1ee1c14">
 </head>
 <body>
 <div class="testband">Version test · rien n'est enregistré ici · <a href="./">site officiel</a></div>
@@ -619,6 +621,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   </header>
 
   <section class="hero">
+    <div class="hero3d" id="hero3d">
     <div class="light-panel" id="light-panel" role="button" tabindex="0" aria-label="Relancer la procédure de départ">
       <img class="f1 f1-lights" src="logos/f1-red.png" alt="">
       <div class="lights" id="lights" aria-hidden="true">
@@ -629,6 +632,11 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
         <span class="lcol"><i class="light"></i><i class="light"></i></span>
       </div>
       <span class="light-label" id="light-label">Procédure de départ</span>
+    </div>
+      <div class="s3-bar">
+        <div class="s3-swatches" role="group" aria-label="Essayer la livrée d'une écurie"></div>
+        <p class="s3-livery">Livrée <b>L&amp;L Racing</b> · glissez pour faire tourner</p>
+      </div>
     </div>
     <p class="eyebrow"><img class="f1" src="logos/f1-red.png" alt="Formula 1">Lucie &amp; Lilian vous invitent au</p>
     <h1>Grand Prix <span>de nos</span> 30 ans</h1>
@@ -784,6 +792,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       </form>
       <div class="reg-side" aria-live="polite">
         <div class="ph"><span>Fiche d'engagement</span><em style="font-style:normal">20 · 03 · 2027</em></div>
+        <div class="helmet3d-box"><div class="stage3d" id="helmet3d"></div><p class="helmet-cap">Votre casque · <b>L&amp;L Racing</b></p></div>
         <div class="pb">
           <div class="who" id="side-who">Votre nom</div>
           <div class="tm" id="side-team"><i></i>Aucune écurie choisie</div>
@@ -882,6 +891,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       </form>
       <div class="leader" id="pit-leader">
         <div class="sec-head"><p class="eyebrow">Concours du pit stop · classement</p><p class="lap">Cadeau pour le <b>P1</b> le 20 mars</p></div>
+        <div class="trophy3d-box"><div class="stage3d" id="trophy3d"></div><p class="trophy-cap">P1 · concours du pit stop</p></div>
         <ol id="pit-list"><li class="empty">Aucun temps enregistré pour l'instant. Soyez le premier sur la grille.</li></ol>
       </div>
     </div>
@@ -1645,5 +1655,6 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   })();
 })();
 </script>
+<script type="module" src="test/gp3d.js?v=f1ee1c14"></script>
 </body>
 </html>
