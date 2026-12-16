@@ -65,3 +65,20 @@ html.has3d #marshals3d:not(.s3-off){position:relative}
 html.has3d #marshals3d.ready .mshl svg{visibility:hidden}
 #marshals3d .s3-canvas{cursor:pointer}
 #marshals3d .mshl span{position:relative;z-index:2}
+
+/* ---------- circuit 3D ---------- */
+#track3d .s3-canvas{border-radius:12px;-webkit-mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 70%,transparent 100%)}
+html.has3d #track3d.ready svg{visibility:hidden}
+#track3d .tn{z-index:2}
+
+/* ---------- relief : billet, écuries, titres ---------- */
+.ticket.tilt{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);transition:transform .12s ease-out}
+.tk-glare{position:absolute;inset:0;border-radius:14px;pointer-events:none;z-index:5;opacity:0;transition:opacity .35s ease;mix-blend-mode:soft-light;
+  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.75),rgba(255,255,255,0) 42%),
+             linear-gradient(115deg,transparent 25%,rgba(255,60,140,.35) 40%,rgba(60,220,255,.35) 50%,rgba(255,230,90,.35) 60%,transparent 75%);
+  background-size:100% 100%,220% 220%;background-position:0 0,var(--gx,50%) var(--gy,50%)}
+.ticket.tilt .tk-glare{opacity:.85}
+.team.tilt{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);transition:transform .1s ease-out,border-color .15s;
+  background-image:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.09),transparent 55%)}
+.sec-head.flip-pre{opacity:0;transform:perspective(900px) rotateX(-55deg) translateY(26px);transform-origin:50% 100%}
+.sec-head.flip-in{opacity:1;transform:none;transition:opacity .7s ease,transform .9s cubic-bezier(.2,.9,.25,1.15)}
