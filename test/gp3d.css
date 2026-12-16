@@ -50,3 +50,18 @@ html.has3d .trophy3d-box{display:block;grid-column:2;grid-row:2;position:relativ
   .s3-swatches{gap:6px;padding:6px 9px}
 }
 @media (prefers-reduced-motion:reduce){.hero3d.launch .s3-speed{animation:none}}
+
+/* ---------- pit stop ---------- */
+html.has3d .pit:not(.s3-off){aspect-ratio:400/215}
+.pit .pit-car{transition:opacity .6s ease}
+html.has3d .pit.ready .pit-car{opacity:0}
+.pit .s3-canvas{cursor:default;-webkit-mask-image:radial-gradient(ellipse 62% 66% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 62% 66% at 50% 50%,#000 70%,transparent 100%)}
+.pit .wheel{z-index:2}
+.pit.ready .wheel{background:rgba(14,12,10,.18)}
+.pit.s3-moving .wheel{opacity:0;pointer-events:none}
+
+/* ---------- commissaires ---------- */
+html.has3d #marshals3d:not(.s3-off){position:relative}
+html.has3d #marshals3d.ready .mshl svg{visibility:hidden}
+#marshals3d .s3-canvas{cursor:pointer}
+#marshals3d .mshl span{position:relative;z-index:2}

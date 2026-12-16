@@ -1,0 +1,67 @@
+/* Scènes 3D de la version test (monoplace, casque, trophée). Invisibles sans WebGL. */
+.s3-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity .9s ease}
+.ready>.s3-canvas{opacity:1}
+.grabbing .s3-canvas{cursor:grabbing}
+
+/* ---------- monoplace d'accueil ---------- */
+.s3-bar,.helmet3d-box,.trophy3d-box{display:none}
+html.has3d .hero3d:not(.s3-off){position:relative;height:clamp(330px,40vw,480px);margin:-14px 0 6px;isolation:isolate}
+.hero3d .s3-canvas{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 74%,transparent 100%),linear-gradient(to right,transparent 0,#000 12%,#000 88%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 74%,transparent 100%),linear-gradient(to right,transparent 0,#000 12%,#000 88%,transparent 100%);mask-composite:intersect}
+html.has3d .hero3d:not(.s3-off)::before{content:"";position:absolute;inset:8% 6% 0;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--livery,#c8102e) 26%,transparent),transparent 72%);filter:blur(30px);opacity:.75;transition:background .6s ease}
+html.has3d .hero3d:not(.s3-off) .light-panel{position:absolute;top:8px;left:50%;transform:translateX(-50%);margin:0;z-index:3;background:rgba(14,12,10,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html.has3d .hero3d:not(.s3-off) .s3-bar{display:flex;position:absolute;left:0;right:0;bottom:6px;z-index:3;flex-direction:column;align-items:center;gap:8px;pointer-events:none;opacity:0;transition:opacity .6s ease .3s}
+html.has3d .hero3d.ready .s3-bar{opacity:1}
+.s3-swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;max-width:100%;padding:7px 10px;border-radius:999px;background:rgba(14,12,10,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);pointer-events:auto}
+.s3-swatch{width:20px;height:20px;border-radius:50%;padding:0;border:2px solid rgba(239,231,216,.25);background:var(--sw);cursor:pointer;transition:transform .15s ease,border-color .15s ease}
+.s3-swatch:hover{transform:scale(1.15)}
+.s3-swatch[aria-pressed="true"]{border-color:#efe7d8;transform:scale(1.18);box-shadow:0 0 0 3px rgba(239,231,216,.12)}
+.s3-swatch:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.s3-livery{margin:0;font-family:var(--display);font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted,#b9ad99)}
+.s3-livery b{color:var(--livery,#ff6b7a);font-weight:700}
+html.has3d .hero3d:not(.ready):not(.s3-off)::after{content:"Mise en grille de la monoplace";position:absolute;left:0;right:0;top:52%;font-family:var(--display);letter-spacing:.24em;text-transform:uppercase;font-size:.78rem;color:var(--muted,#b9ad99);animation:s3blink 1.2s ease-in-out infinite}
+@keyframes s3blink{50%{opacity:.35}}
+/* départ : lignes de vitesse et flash vert */
+.hero3d .s3-speed{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;border-radius:18px;
+  background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(239,231,216,.07) 46px 48px),radial-gradient(ellipse at 50% 60%,rgba(56,242,122,.22),transparent 60%);
+  -webkit-mask:linear-gradient(90deg,#000,transparent 30%,transparent 70%,#000);mask:linear-gradient(90deg,#000,transparent 30%,transparent 70%,#000)}
+.hero3d.launch .s3-speed{animation:s3speed 1.6s ease-out}
+@keyframes s3speed{0%{opacity:0;background-position:0 0,0 0}12%{opacity:1}100%{opacity:0;background-position:-900px 0,0 0}}
+
+/* ---------- casque de la fiche d'engagement ---------- */
+html.has3d .helmet3d-box{display:block;position:relative;height:230px;background:radial-gradient(ellipse at 50% 58%,#fffaf0 0,#efe7d8 55%,#e2d7c2 100%);border-bottom:1px dashed rgba(26,23,20,.25)}
+.helmet3d-box .stage3d{position:absolute;inset:0}
+.helmet-cap{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font-family:var(--display);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(26,23,20,.6);pointer-events:none}
+.helmet-cap b{color:var(--ink)}
+
+/* ---------- trophée du concours ---------- */
+html.has3d .leader{display:grid;grid-template-columns:minmax(0,1fr) 240px;column-gap:18px;align-items:start}
+html.has3d .leader>.sec-head{grid-column:1/-1}
+html.has3d .leader>#pit-list{grid-column:1;grid-row:2}
+html.has3d .trophy3d-box{display:block;grid-column:2;grid-row:2;position:relative;height:250px;border-radius:12px;background:radial-gradient(ellipse at 50% 70%,rgba(255,190,80,.16),transparent 65%),#0d0b09;border:1px solid var(--line)}
+.trophy3d-box .stage3d{position:absolute;inset:0}
+.trophy-cap{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font-family:var(--display);font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:#d9b65c;pointer-events:none}
+@media (max-width:760px){
+  html.has3d .hero3d:not(.s3-off){height:430px}
+  .hero3d .s3-canvas{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 76%,transparent 100%),linear-gradient(to right,transparent 0,#000 6%,#000 94%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 76%,transparent 100%),linear-gradient(to right,transparent 0,#000 6%,#000 94%,transparent 100%)}
+  html.has3d .leader{grid-template-columns:minmax(0,1fr)}
+  html.has3d .trophy3d-box{grid-column:1;grid-row:2;height:210px;margin-bottom:12px}
+  html.has3d .leader>#pit-list{grid-row:3}
+  .s3-swatch{width:18px;height:18px}
+  .s3-swatches{gap:6px;padding:6px 9px}
+}
+@media (prefers-reduced-motion:reduce){.hero3d.launch .s3-speed{animation:none}}
+
+/* ---------- pit stop ---------- */
+html.has3d .pit:not(.s3-off){aspect-ratio:400/215}
+.pit .pit-car{transition:opacity .6s ease}
+html.has3d .pit.ready .pit-car{opacity:0}
+.pit .s3-canvas{cursor:default;-webkit-mask-image:radial-gradient(ellipse 62% 66% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 62% 66% at 50% 50%,#000 70%,transparent 100%)}
+.pit .wheel{z-index:2}
+.pit.ready .wheel{background:rgba(14,12,10,.18)}
+.pit.s3-moving .wheel{opacity:0;pointer-events:none}
+
+/* ---------- commissaires ---------- */
+html.has3d #marshals3d:not(.s3-off){position:relative}
+html.has3d #marshals3d.ready .mshl svg{visibility:hidden}
+#marshals3d .s3-canvas{cursor:pointer}
+#marshals3d .mshl span{position:relative;z-index:2}

@@ -426,6 +426,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   .two{grid-template-columns:1fr}
   .pitwall .mark{display:none}
 }
+@media (max-width:420px){.marshals{gap:8px;padding-inline:0}.mshl{width:calc((100% - 24px)/4)}.mshl span{letter-spacing:.12em;font-size:.62rem}}
 @media (max-width:480px){
   .flags{grid-template-columns:1fr}
   .teams{grid-template-columns:1fr 1fr}
@@ -439,6 +440,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   html{scroll-behavior:auto}
 }
 </style>
+<link rel="stylesheet" href="gp3d.css?v=651bd7fc">
 </head>
 <body>
 
@@ -617,6 +619,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   </header>
 
   <section class="hero">
+    <div class="hero3d" id="hero3d">
     <div class="light-panel" id="light-panel" role="button" tabindex="0" aria-label="Relancer la procédure de départ">
       <img class="f1 f1-lights" src="logos/f1-red.png" alt="">
       <div class="lights" id="lights" aria-hidden="true">
@@ -627,6 +630,11 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
         <span class="lcol"><i class="light"></i><i class="light"></i></span>
       </div>
       <span class="light-label" id="light-label">Procédure de départ</span>
+    </div>
+      <div class="s3-bar">
+        <div class="s3-swatches" role="group" aria-label="Essayer la livrée d'une écurie"></div>
+        <p class="s3-livery">Livrée <b>L&amp;L Racing</b> · glissez pour faire tourner</p>
+      </div>
     </div>
     <p class="eyebrow"><img class="f1" src="logos/f1-red.png" alt="Formula 1">Lucie &amp; Lilian vous invitent au</p>
     <h1>Grand Prix <span>de nos</span> 30 ans</h1>
@@ -782,6 +790,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       </form>
       <div class="reg-side" aria-live="polite">
         <div class="ph"><span>Fiche d'engagement</span><em style="font-style:normal">20 · 03 · 2027</em></div>
+        <div class="helmet3d-box"><div class="stage3d" id="helmet3d"></div><p class="helmet-cap">Votre casque · <b>L&amp;L Racing</b></p></div>
         <div class="pb">
           <div class="who" id="side-who">Votre nom</div>
           <div class="tm" id="side-team"><i></i>Aucune écurie choisie</div>
@@ -880,6 +889,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       </form>
       <div class="leader" id="pit-leader">
         <div class="sec-head"><p class="eyebrow">Concours du pit stop · classement</p><p class="lap">Cadeau pour le <b>P1</b> le 20 mars</p></div>
+        <div class="trophy3d-box"><div class="stage3d" id="trophy3d"></div><p class="trophy-cap">P1 · concours du pit stop</p></div>
         <ol id="pit-list"><li class="empty">Aucun temps enregistré pour l'instant. Soyez le premier sur la grille.</li></ol>
       </div>
     </div>
@@ -954,7 +964,7 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
       <p class="lap">Commissaires <b>4</b> · Drapeaux <b>4</b></p>
     </div>
     <p class="lead">Quatre commissaires de course, reconnaissables à leur tenue orange, circulent toute la soirée avec les quatre drapeaux en main. À tout moment, l'un d'eux peut en lever un devant vous : pénitence immédiate, sans appel ni enquête des stewards. Leur identité ne sera révélée que le jour de la course.</p>
-    <div class="marshals" aria-hidden="true">
+    <div class="marshals" id="marshals3d" aria-hidden="true">
       <div class="mshl"><svg viewBox="0 0 130 214"><use href="#marshal"/><line x1="24" y1="141" x2="8" y2="100" stroke="#d9d2c5" stroke-width="2"/><path d="M8 99 L-4 93 L-4 105 L8 109 Z" fill="#f5c518"/><line x1="24" y1="141" x2="16" y2="96" stroke="#d9d2c5" stroke-width="2"/><path d="M16 95 L4 89 L4 101 L16 105 Z" fill="#e0141c"/><line x1="24" y1="141" x2="24" y2="93" stroke="#d9d2c5" stroke-width="2"/><path d="M24 92 L12 86 L12 98 L24 102 Z" fill="url(#chkflag)"/><path d="M91 16 L122 21 L122 39 L91 44 Z" fill="#1ec760"/></svg><span>Commissaire n°1 · ???</span></div>
       <div class="mshl"><svg viewBox="0 0 130 214"><use href="#marshal"/><line x1="24" y1="141" x2="8" y2="100" stroke="#d9d2c5" stroke-width="2"/><path d="M8 99 L-4 93 L-4 105 L8 109 Z" fill="#1ec760"/><line x1="24" y1="141" x2="16" y2="96" stroke="#d9d2c5" stroke-width="2"/><path d="M16 95 L4 89 L4 101 L16 105 Z" fill="#e0141c"/><line x1="24" y1="141" x2="24" y2="93" stroke="#d9d2c5" stroke-width="2"/><path d="M24 92 L12 86 L12 98 L24 102 Z" fill="url(#chkflag)"/><path d="M91 16 L122 21 L122 39 L91 44 Z" fill="#f5c518"/></svg><span>Commissaire n°2 · ???</span></div>
       <div class="mshl"><svg viewBox="0 0 130 214"><use href="#marshal"/><line x1="24" y1="141" x2="8" y2="100" stroke="#d9d2c5" stroke-width="2"/><path d="M8 99 L-4 93 L-4 105 L8 109 Z" fill="#1ec760"/><line x1="24" y1="141" x2="16" y2="96" stroke="#d9d2c5" stroke-width="2"/><path d="M16 95 L4 89 L4 101 L16 105 Z" fill="#f5c518"/><line x1="24" y1="141" x2="24" y2="93" stroke="#d9d2c5" stroke-width="2"/><path d="M24 92 L12 86 L12 98 L24 102 Z" fill="url(#chkflag)"/><path d="M91 16 L122 21 L122 39 L91 44 Z" fill="#e0141c"/></svg><span>Commissaire n°3 · ???</span></div>
@@ -1639,5 +1649,6 @@ html.orange .light.red{background:#ff7a00;box-shadow:0 0 14px rgba(255,122,0,.9)
   })();
 })();
 </script>
+<script type="module" src="gp3d.js?v=651bd7fc"></script>
 </body>
 </html>
