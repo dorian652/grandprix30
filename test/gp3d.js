@@ -195,8 +195,8 @@ function makeLivery(material) {
   ctx.drawImage(img, 0, 0);
   const frame = ctx.getImageData(0, 0, w, h);
   const base = new Uint8ClampedArray(frame.data);
-  const idx = [], lum = [];
-  let sum = 0;
+  const idx = [], lum = [], cIdx = [], cLum = [];
+  let sum = 0, cSum = 0;
   // vernis : fort sur la peinture (rouge et crème), faible sur le noir (pneus, carbone)
   const cc = document.createElement('canvas'); cc.width = w; cc.height = h;
   const cctx = cc.getContext('2d'); const ccd = cctx.createImageData(w, h);
@@ -206,12 +206,14 @@ function makeLivery(material) {
     const sat = mx ? (mx - mn) / mx : 0;
     const isRed = mx === r && r > 55 && sat > 0.42 && g < r * 0.62 && b < r * 0.62;
     if (isRed) { idx.push(p); lum.push(mx); sum += mx; }
+    // filets crème (chauds, peu saturés) : couleur d'accent de l'écurie ; les jantes argent, neutres, restent intactes
+    else if (r > 150 && sat < 0.3 && r - b > 12) { cIdx.push(p); cLum.push(mx); cSum += mx; }
     const paint = isRed || (mx > 175 && sat < 0.28);
     const v = paint ? 255 : 46;
     ccd.data[p] = ccd.data[p + 1] = ccd.data[p + 2] = v; ccd.data[p + 3] = 255;
   }
   cctx.putImageData(ccd, 0, 0);
-  const ref = idx.length ? sum / idx.length : 200;
+  const ref = idx.length ? sum / idx.length : 200, cRef = cIdx.length ? cSum / cIdx.length : 220;
   const tex = new THREE.CanvasTexture(cv);
   tex.flipY = src.flipY; tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = src.wrapS; tex.wrapT = src.wrapT; tex.anisotropy = 4;
@@ -220,21 +222,23 @@ function makeLivery(material) {
   let current = null;
   return {
     texture: tex, clearcoat: coat,
-    paint(hex) {
-      if (!hex || hex === current) return;
-      current = hex;
+    paint(hex, accent = null) {
+      const keyc = (hex || '') + '|' + (accent || '');
+      if (!hex || keyc === current) return;
+      current = keyc;
       const d = frame.data; d.set(base);
-      if (hex.toLowerCase() !== LL_RED) {
-        const c = new THREE.Color(hex).getRGB({}, THREE.SRGBColorSpace); // valeurs sRGB pour le canvas
-        const tr = Math.round(c.r * 255), tg = Math.round(c.g * 255), tb = Math.round(c.b * 255);
-        // pour les teintes claires (argent, beige), on garde un peu plus de modelé
-        const lift = (tr + tg + tb) / 3 > 170 ? 0.85 : 1;
-        for (let n = 0; n < idx.length; n++) {
-          const p = idx[n];
-          const k = Math.min(1.05, Math.max(0.3, lum[n] / ref)) * lift * 0.84;
+      const recolor = (list, lums, refv, col, lo) => {
+        const c = new THREE.Color(col).getRGB({}, THREE.SRGBColorSpace); // valeurs sRGB pour le canvas
+        const tr = c.r * 255, tg = c.g * 255, tb = c.b * 255;
+        // les teintes claires (blanc, argent) gardent leur éclat ; les couleurs vives sont un peu retenues pour l'éclairage
+        const f = (tr + tg + tb) / 3 > 170 ? 0.97 : 0.84;
+        for (let n = 0; n < list.length; n++) {
+          const p = list[n], k = Math.min(1.05, Math.max(lo, lums[n] / refv)) * f;
           d[p] = Math.min(255, tr * k); d[p + 1] = Math.min(255, tg * k); d[p + 2] = Math.min(255, tb * k);
         }
-      }
+      };
+      if (hex.toLowerCase() !== LL_RED) recolor(idx, lum, ref, hex, 0.3);
+      if (accent) recolor(cIdx, cLum, cRef, accent, 0.55);
       ctx.putImageData(frame, 0, 0);
       tex.needsUpdate = true;
     }
@@ -405,37 +409,70 @@ function canvasTex(w, h, draw) {
   return tex;
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// couleurs de carrosserie, d'accent et de marquage de chaque écurie
+const PALETTE = {
+  'Ferrari':         { body: '#d40018', accent: '#ffffff', tint: '#ffffff' },
+  'McLaren':         { body: '#ff8000', accent: '#2b2d31', tint: '#1d1e21' },
+  'Mercedes':        { body: '#1a1c1f', accent: '#27f4d2', tint: '#c9ccd1' },
+  'Red Bull Racing': { body: '#1e2a4a', accent: '#d4202c', tint: '#f5c518' },
+  'Aston Martin':    { body: '#00594f', accent: '#cedc00', tint: '#ffffff' },
+  'Alpine':          { body: '#0078c1', accent: '#ff87bc', tint: '#ffffff' },
+  'Williams':        { body: '#0a1f44', accent: '#00a3e0', tint: '#ffffff' },
+  'Haas':            { body: '#e9e9e9', accent: '#d71921', tint: '#1a1a1a' },
+  'Racing Bulls':    { body: '#f2f2f2', accent: '#1534cc', tint: '#14203a' },
+  'Audi':            { body: '#8e9399', accent: '#bb0a30', tint: '#111111' },
+  'Cadillac':        { body: '#141414', accent: '#d7c28e', tint: '#ffffff' }
+};
+const LL_PAL = { body: LL_RED, accent: null, tint: '#f2ede2' };
+function palette(team) { return PALETTE[team] || LL_PAL; }
+// logo en une seule teinte, fond blanc retiré, recadré au plus juste
 const STICKERS = {};
 function sticker(team) {
-  const key = LOGOS[team] ? team : 'L&L';
+  const key = LOGOS[team] ? team : 'L&L', tint = palette(key === 'L&L' ? null : key).tint;
   if (STICKERS[key]) return STICKERS[key];
-  let img = null;
+  let mono = null;
   const tex = canvasTex(512, 256, g => {
+    g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 5; g.shadowOffsetY = 2;
     if (key === 'L&L') {
-      g.fillStyle = '#f2ede2'; roundRect(g, 6, 6, 500, 244, 46); g.fill();
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#c8102e'; g.font = '800 128px ' + FONT; g.fillText('L&L', 256, 112);
-      g.fillStyle = '#151210'; g.font = '700 46px ' + FONT; g.fillText('R A C I N G', 256, 196);
-    } else if (img) {
-      const k = Math.min(440 / img.width, 190 / img.height), w = img.width * k, h = img.height * k;
-      g.fillStyle = '#ffffff'; roundRect(g, 256 - w / 2 - 22, 128 - h / 2 - 22, w + 44, h + 44, 34); g.fill();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = tint;
+      g.font = '800 150px ' + FONT; g.fillText('L&L', 256, 108);
+      g.font = '700 44px ' + FONT; g.fillText('R A C I N G', 256, 206);
+    } else if (mono) {
+      const k = Math.min(460 / mono.width, 200 / mono.height), w = mono.width * k, h = mono.height * k;
       g.imageSmoothingQuality = 'high';
-      g.drawImage(img, 256 - img.width * k / 2, 128 - img.height * k / 2, img.width * k, img.height * k);
+      g.drawImage(mono, 256 - w / 2, 128 - h / 2, w, h);
     }
   });
   if (key !== 'L&L') {
-    img = new Image();
-    img.onload = () => tex.userData.redraw();
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+      const im = g.getImageData(0, 0, c.width, c.height), d = im.data, t = new THREE.Color(tint).getRGB({}, THREE.SRGBColorSpace);
+      let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        const p = (y * c.width + x) * 4;
+        const dark = Math.max(255 - d[p], 255 - d[p + 1], 255 - d[p + 2]) / 255;
+        const a = Math.max(0, Math.min(1, (dark - 0.07) / 0.45));
+        d[p] = t.r * 255; d[p + 1] = t.g * 255; d[p + 2] = t.b * 255; d[p + 3] = a * 255;
+        if (a > 0.15) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      g.putImageData(im, 0, 0);
+      mono = document.createElement('canvas'); mono.width = Math.max(1, x1 - x0 + 3); mono.height = Math.max(1, y1 - y0 + 3);
+      mono.getContext('2d').drawImage(c, x0 - 1, y0 - 1, mono.width, mono.height, 0, 0, mono.width, mono.height);
+      tex.userData.redraw();
+    };
     img.src = new URL('logos/' + LOGOS[key] + '.png', document.baseURI).href;
   }
   return (STICKERS[key] = tex);
 }
-let NUMBER = null;
-function numberTex() {
-  return NUMBER || (NUMBER = canvasTex(256, 256, g => {
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 120, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 10; g.strokeStyle = '#151210'; g.beginPath(); g.arc(128, 128, 106, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#151210'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 150px ' + FONT; g.fillText('30', 128, 138);
+// numéro 30 peint directement sur la carrosserie
+const NUMBERS = {};
+function numberTex(tint = '#ffffff') {
+  return NUMBERS[tint] || (NUMBERS[tint] = canvasTex(256, 256, g => {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 190px ' + FONT;
+    g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 5; g.shadowOffsetY = 2;
+    g.fillStyle = tint; g.fillText('30', 128, 140);
   }));
 }
 const _rc = new THREE.Raycaster(), _dummy = new THREE.Object3D(), _inv = new THREE.Matrix4();
@@ -451,7 +488,7 @@ function stick(mesh, pivot, parent, from, dir, size, map, up) {
   const geo = new DecalGeometry(mesh, hit.point, _dummy.rotation, new THREE.Vector3(...size));
   parent.updateMatrixWorld(true);
   geo.applyMatrix4(_inv.copy(parent.matrixWorld).invert());
-  const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.1 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map, transparent: true, opacity: 0.93, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08 }));
   parent.add(m);
   return m;
 }
@@ -464,9 +501,15 @@ async function decorateCar(pivot, parent) {
     stick(mesh, pivot, parent, [0.55, 0.45, 2.5], [0, 0, -1], [0.86, 0.43, 0.7], sticker()),
     stick(mesh, pivot, parent, [0.55, 0.45, -2.5], [0, 0, 1], [0.86, 0.43, 0.7], sticker())
   ].filter(Boolean);
-  stick(mesh, pivot, parent, [1.05, 3, 0], [0, -1, 0], [0.42, 0.42, 0.5], numberTex(), [0, 0, 1]);
-  stick(mesh, pivot, parent, [-1.6, 3, 0], [0, -1, 0], [0.3, 0.3, 0.45], numberTex(), [0, 0, 1]);
-  return { team(name) { const t = sticker(name); sides.forEach(m => { m.material.map = t; m.material.needsUpdate = true; }); } };
+  const nums = [
+    stick(mesh, pivot, parent, [1.05, 3, 0], [0, -1, 0], [0.4, 0.4, 0.5], numberTex(), [0, 0, 1]),
+    stick(mesh, pivot, parent, [-1.6, 3, 0], [0, -1, 0], [0.28, 0.28, 0.45], numberTex(), [0, 0, 1])
+  ].filter(Boolean);
+  return { team(name) {
+    const t = sticker(name), n = numberTex(palette(LOGOS[name] ? name : null).tint);
+    sides.forEach(m => { m.material.map = t; m.material.needsUpdate = true; });
+    nums.forEach(m => { m.material.map = n; m.material.needsUpdate = true; });
+  } };
 }
 // casque : visière vers +Z (90°), arrière vers -Z (270°) ; logo sur les deux flancs, nom de l'invité à l'arrière, 30 sur le dessus
 const ray = (deg, y) => { const r = deg * Math.PI / 180; return [[Math.cos(r) * 2, y, Math.sin(r) * 2], [-Math.cos(r), 0, -Math.sin(r)]]; };
@@ -483,13 +526,16 @@ async function decorateHelmet(pivot, parent) {
     g.fillStyle = '#ffffff'; g.fillText(txt, 0, 0); g.restore();
   });
   const sides = [
-    stick(mesh, pivot, parent, ...ray(-38, 0.84), [0.52, 0.26, 0.5], sticker()),
-    stick(mesh, pivot, parent, ...ray(218, 0.84), [0.52, 0.26, 0.5], sticker())
+    stick(mesh, pivot, parent, ...ray(-38, 0.84), [0.46, 0.23, 0.5], sticker()),
+    stick(mesh, pivot, parent, ...ray(218, 0.84), [0.46, 0.23, 0.5], sticker())
   ].filter(Boolean);
   stick(mesh, pivot, parent, ...ray(270, 0.62), [0.74, 0.15, 0.5], nameTex);
-  stick(mesh, pivot, parent, [-0.1, 3, 0], [0, -1, 0], [0.3, 0.3, 0.4], numberTex(), [1, 0, 0]);
+  const top = stick(mesh, pivot, parent, [-0.1, 3, 0], [0, -1, 0], [0.3, 0.3, 0.4], numberTex(), [1, 0, 0]);
   return {
-    team(t) { const tx = sticker(t); sides.forEach(m => { m.material.map = tx; m.material.needsUpdate = true; }); },
+    team(t) {
+      const tx = sticker(t); sides.forEach(m => { m.material.map = tx; m.material.needsUpdate = true; });
+      if (top) { top.material.map = numberTex(palette(LOGOS[t] ? t : null).tint); top.material.needsUpdate = true; }
+    },
     name(n) { n = (n || '').trim(); if (n === name) return; name = n; nameTex.userData.redraw(); }
   };
 }
@@ -553,8 +599,8 @@ function heroCar(host) {
     if (!livery) return;
     const name = tryTeam === '' ? null : (tryTeam || savedTeam());
     if (kit) kit.team(name);
-    const color = (name && teamColor(name)) || LL_RED;
-    livery.paint(color);
+    const color = (name && teamColor(name)) || LL_RED, pal = palette(name);
+    livery.paint(pal.body, pal.accent);
     if (label) label.textContent = name || 'L&L Racing';
     host.style.setProperty('--livery', color);
     host.querySelectorAll('.s3-swatch').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.team || null) === (name || null))));
@@ -705,8 +751,8 @@ function helmet(host) {
   function paint() {
     if (!livery) return;
     const name = selectedTeam() || savedTeam();
-    const color = (name && teamColor(name)) || LL_RED;
-    livery.paint(color);
+    const pal = palette(name);
+    livery.paint(pal.body, pal.accent);
     if (kit) { kit.team(name); kit.name(pilotName()); }
     if (cap) cap.textContent = name || 'L&L Racing';
     st.yaw += 0.0001; st.render();
@@ -829,9 +875,9 @@ function pitCar(host) {
     if (!livery) return;
     const lab = document.getElementById('pit-team');
     const nm = lab ? lab.textContent.replace(/^\s*Stand\s*/i, '').trim() : '';
-    if (kit) kit.team(LOGOS[nm] ? nm : null);
-    const c = getComputedStyle(host).color;
-    livery.paint('#' + new THREE.Color(c).getHexString());
+    const team = LOGOS[nm] ? nm : null, pal = palette(team);
+    if (kit) kit.team(team);
+    livery.paint(pal.body, pal.accent);
     st.render();
   }
   loadModel('car').then(gltf => {
@@ -1176,7 +1222,7 @@ function circuit(host) {
     [[mine, 0], [rival, -0.55]].forEach(([team, lag]) => {
       const color = (team && teamColor(team)) || LL_RED;
       const model = gltf.scene.clone(true);
-      const liv = makeLivery(firstMaterial(gltf.scene)); if (liv) liv.paint(color);
+      const pal = palette(team), liv = makeLivery(firstMaterial(gltf.scene)); if (liv) liv.paint(pal.body, pal.accent);
       lacquer(model, { map: liv && liv.texture, clearcoat: 1, clearcoatRoughness: 0.08, clearcoatMap: liv && liv.clearcoat, env: 1.1 });
       const pivot = fit(model, 0.95); pivot.rotation.y = Math.PI / 2;
       const g = new THREE.Group(); g.add(pivot); world.add(g);
