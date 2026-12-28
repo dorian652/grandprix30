@@ -18,6 +18,39 @@ function webglOk() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
 
+/* ---------- Confettis en relief (canvas 2D, pas de WebGL) ---------- */
+let confettiCv = null;
+function confetti(x, y, colors, n = 140) {
+  if (reduced) return;
+  if (!confettiCv) {
+    confettiCv = document.createElement('canvas'); confettiCv.className = 'confetti-cv'; confettiCv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(confettiCv); confettiCv.parts = [];
+  }
+  const cv = confettiCv, dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 6 + Math.random() * 9;
+    cv.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 7, h: 9 + Math.random() * 9,
+      c: colors[i % colors.length], rx: Math.random() * 6, ry: Math.random() * 6, sx: 0.1 + Math.random() * 0.25, sy: 0.08 + Math.random() * 0.2, life: 0 });
+  }
+  if (cv.running) return;
+  cv.running = true;
+  (function tick() {
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    cv.parts = cv.parts.filter(p => p.life < 220 && p.y < innerHeight + 40);
+    for (const p of cv.parts) {
+      p.life++; p.vy += 0.28; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.rx += p.sx; p.ry += p.sy;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.ry); g.scale(1, Math.cos(p.rx));
+      g.globalAlpha = Math.min(1, (220 - p.life) / 40);
+      if (p.c === 'chk') { g.fillStyle = '#efe7d8'; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.fillStyle = '#151210'; g.fillRect(-p.w / 2, -p.h / 2, p.w / 2, p.h / 2); g.fillRect(0, 0, p.w / 2, p.h / 2); }
+      else { g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+      g.restore();
+    }
+    if (cv.parts.length) requestAnimationFrame(tick); else { cv.running = false; g.clearRect(0, 0, innerWidth, innerHeight); }
+  })();
+}
+
 /* ---------- Relief sans WebGL : billet holographique, cartes d'écuries inclinables, titres qui basculent ---------- */
 (function relief() {
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -40,7 +73,7 @@ function webglOk() {
   if (fine && !reduced) {
     let cur = null;
     document.addEventListener('pointermove', e => {
-      const card = e.target.closest && e.target.closest('.team');
+      const card = e.target.closest && e.target.closest('.team, .flagcard');
       if (cur && cur !== card) { cur.classList.remove('tilt'); cur = null; }
       if (!card) return;
       const r = card.getBoundingClientRect();
@@ -52,6 +85,34 @@ function webglOk() {
       card.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
     }, { passive: true });
   }
+  // écusson de l'en-tête : épaisseur de médaille (couches empilées), bascule au survol
+  const crest = document.getElementById('crest-btn');
+  if (crest && !reduced) {
+    const box = document.createElement('span'); box.className = 'crest3d-hd';
+    crest.parentNode.insertBefore(box, crest);
+    for (let i = 7; i >= 1; i--) {
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      l.setAttribute('aria-hidden', 'true'); l.setAttribute('class', 'cr-layer'); l.style.setProperty('--z', (-i * 0.55) + 'px');
+      l.innerHTML = '<use href="#crest"/>'; box.appendChild(l);
+    }
+    box.appendChild(crest);
+    crest.addEventListener('click', () => { box.classList.remove('spin'); void box.offsetWidth; box.classList.add('spin'); });
+  }
+  // drapeaux : survoler ou toucher une carte fait agiter son drapeau au commissaire correspondant
+  document.querySelectorAll('.flags .flagcard').forEach((c, i) => {
+    const go = () => document.dispatchEvent(new CustomEvent('gp3d:wave', { detail: i }));
+    c.addEventListener('pointerenter', go); c.addEventListener('click', go);
+  });
+  // confettis quand un pilote s'engage
+  const status = document.getElementById('reg-status');
+  if (status) new MutationObserver(() => {
+    if (status.classList.contains('ok') && /^Engagement confirmé/.test(status.textContent)) {
+      const t = document.querySelector('.team[aria-checked="true"]');
+      const c = t ? getComputedStyle(t).getPropertyValue('--tc').trim() : '#c8102e';
+      const r = status.getBoundingClientRect();
+      confetti(r.left + r.width / 2, r.top, [c, c, '#efe7d8', '#c8102e', 'chk']);
+    }
+  }).observe(status, { childList: true, characterData: true, subtree: true, attributes: true });
   if (!reduced && 'IntersectionObserver' in window) {
     const heads = document.querySelectorAll('section .sec-head');
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('flip-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
@@ -517,6 +578,8 @@ function heroCar(host) {
 
   /* ----- procédure de départ synchronisée avec les feux 2D ----- */
   let state = 'idle', speed = 0, z = 0, retT = 0, launchYaw = 0, revs = 0, shake = 0, popT = 0, launchT = 0;
+  const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+  if (matchMedia('(pointer: fine)').matches) window.addEventListener('pointermove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
   const _w = new THREE.Vector3();
   function puff(strength) {
     if (reduced || smoke.length > 140) return;
@@ -582,7 +645,8 @@ function heroCar(host) {
     // caméra : léger tremblement au départ, et parallaxe au défilement
     const r = host.getBoundingClientRect();
     const scroll = Math.max(-1, Math.min(1, (r.top + r.height / 2 - innerHeight / 2) / innerHeight));
-    s.camera.position.set(base.x + (Math.random() - 0.5) * shake * 0.12, base.y + scroll * -0.8 + (Math.random() - 0.5) * shake * 0.08, base.z);
+    mouse.sx += (mouse.x - mouse.sx) * Math.min(1, dt * 3); mouse.sy += (mouse.y - mouse.sy) * Math.min(1, dt * 3);
+    s.camera.position.set(base.x + mouse.sx * 0.6 + (Math.random() - 0.5) * shake * 0.12, base.y + scroll * -0.8 - mouse.sy * 0.35 + (Math.random() - 0.5) * shake * 0.08, base.z - mouse.sx * 0.4);
     s.camera.lookAt(look);
     if (state === 'idle' && rim.intensity > 0) rim.intensity = Math.max(0, rim.intensity - dt * 14);
     // feu arrière : clignote pendant la procédure et le départ
@@ -611,6 +675,7 @@ function helmet(host) {
   const { scene } = st;
   const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(-3, 4, 4); scene.add(key);
   const group = new THREE.Group(); scene.add(group);
+  st.canvas.addEventListener('click', () => { st.vel = 11; st.wake(); });
   scene.add(contactShadow(1.7, 1.7, 0.55));
   let livery = null;
   const cap = host.parentElement.querySelector('.helmet-cap b');
@@ -669,6 +734,7 @@ function trophy(host) {
   const { scene } = st;
   const spot = new THREE.SpotLight(0xfff1c4, 30, 14, 0.5, 0.6, 1.4); spot.position.set(1.5, 6, 3); spot.target.position.set(0, 1, 0); scene.add(spot, spot.target);
   const warm = new THREE.PointLight(0xffb347, 5, 8, 2); warm.position.set(-2, 1.2, 1.5); scene.add(warm);
+  st.canvas.addEventListener('click', e => { st.vel = 14; st.wake(); confetti(e.clientX, e.clientY, ['#f5c518', '#ffd76a', '#c9962c', '#efe7d8'], 90); });
   const group = new THREE.Group(); scene.add(group);
   scene.add(contactShadow(1.6, 1.6, 0.6));
   // étincelles dorées autour du trophée
@@ -939,6 +1005,7 @@ function marshals(host) {
     st.wake(); st.render();
   }).catch(() => host.classList.add('s3-off'));
 
+  document.addEventListener('gp3d:wave', e => { const m = crew[e.detail]; if (m) { m.energy = 1; st.wake(); } });
   // toucher un commissaire : il agite son drapeau de plus belle
   st.canvas.addEventListener('click', e => {
     if (!ready) return;
@@ -1141,8 +1208,93 @@ function circuit(host) {
   }
 }
 
+
+/* =========================================================
+   7. Écusson L&L Racing en 3D : médaille chromée, émail, 30 en relief
+   ========================================================= */
+const CREST_OUT = 'M60 4 L107 16 C109 44 107 78 86 104 C76 116 67 125 60 131 C53 125 44 116 34 104 C13 78 11 44 13 16 Z';
+const CREST_IN = 'M60 8.5 L103 19.5 C105 45 103 77 83.5 101.5 C74 112.5 66.5 120.5 60 126.5 C53.5 120.5 46 112.5 36.5 101.5 C17 77 15 45 17 19.5 Z';
+const CREST_LINE = 'M60 11 L101 22 C103 46 101 76 82 99 C73 110 66 118 60 124 C54 118 47 110 38 99 C19 76 17 46 19 22 Z';
+const CREST_30 = "M58.18 75.70Q58.35 77.41 58.35 79.17L58.35 79.17Q58.35 80.49 58.23 82.88L58.23 82.88Q58.00 87.21 54.98 89.83Q51.96 92.46 47.06 92.46L47.06 92.46Q43.70 92.46 41.08 91.23Q38.45 90.00 36.97 87.78Q35.49 85.56 35.43 82.71L35.43 82.71Q35.32 80.77 35.32 79.69L35.32 79.69Q35.32 79.00 36.00 79.00L36.00 79.00L44.10 79.00Q44.78 79.00 44.78 79.69L44.78 79.69Q44.78 80.49 44.89 81.74L44.89 81.74Q45.01 82.94 45.58 83.62Q46.15 84.31 47.06 84.31L47.06 84.31Q47.97 84.31 48.57 83.65Q49.17 82.99 49.28 81.85L49.28 81.85Q49.34 80.60 49.34 78.15L49.34 78.15Q49.34 75.64 49.23 74.50L49.23 74.50Q49.17 73.42 48.57 72.76Q47.97 72.11 47.06 72.11L47.06 72.11Q46.15 72.11 45.12 73.02L45.12 73.02Q44.89 73.25 44.67 73.25L44.67 73.25Q44.50 73.25 44.15 73.02L44.15 73.02L39.99 68.69Q39.77 68.34 39.77 68.17L39.77 68.17Q39.77 67.95 39.99 67.72L39.99 67.72L46.72 60.48Q46.95 60.14 46.61 60.14L46.61 60.14L36.80 60.14Q36.52 60.14 36.32 59.94Q36.12 59.74 36.12 59.45L36.12 59.45L36.12 52.78Q36.12 52.50 36.32 52.30Q36.52 52.10 36.80 52.10L36.80 52.10L57.61 52.10Q57.89 52.10 58.09 52.30Q58.29 52.50 58.29 52.78L58.29 52.78L58.29 59.68Q58.29 60.14 57.95 60.48L57.95 60.48L51.79 67.60Q51.56 67.95 51.91 67.95L51.91 67.95Q54.47 68.12 56.24 70.34Q58.00 72.56 58.18 75.70L58.18 75.70ZM72.71 92.68Q67.41 92.68 64.22 89.38Q61.03 86.07 61.03 80.66L61.03 80.66L61.03 63.44Q61.03 58.03 64.22 54.72Q67.41 51.42 72.71 51.42L72.71 51.42Q78.01 51.42 81.20 54.72Q84.40 58.03 84.40 63.44L84.40 63.44L84.40 80.66Q84.40 86.07 81.20 89.38Q78.01 92.68 72.71 92.68L72.71 92.68ZM72.71 84.53Q73.74 84.53 74.34 83.62Q74.93 82.71 74.93 81.23L74.93 81.23L74.93 62.87Q74.93 61.39 74.34 60.48Q73.74 59.57 72.71 59.57L72.71 59.57Q71.69 59.57 71.09 60.48Q70.49 61.39 70.49 62.87L70.49 62.87L70.49 81.23Q70.49 82.71 71.09 83.62Q71.69 84.53 72.71 84.53L72.71 84.53Z";
+const CREST_RACING = "M23.44 46.50Q23.38 46.50 23.34 46.46Q23.30 46.42 23.30 46.36L23.30 46.36L23.30 38.24Q23.30 38.18 23.34 38.14Q23.38 38.10 23.44 38.10L23.44 38.10L25.15 38.10Q25.21 38.10 25.25 38.14Q25.29 38.18 25.29 38.24L25.29 38.24L25.29 44.74Q25.29 44.80 25.35 44.80L25.35 44.80L27.80 44.80Q27.86 44.80 27.90 44.84Q27.94 44.88 27.94 44.94L27.94 44.94L27.94 46.36Q27.94 46.42 27.90 46.46Q27.86 46.50 27.80 46.50L27.80 46.50L23.44 46.50ZM37.64 46.32Q37.69 46.39 37.69 46.42L37.69 46.42Q37.69 46.50 37.55 46.50L37.55 46.50L35.71 46.50Q35.60 46.50 35.53 46.42L35.53 46.42L35.30 46.14Q35.27 46.09 35.21 46.12L35.21 46.12Q34.31 46.62 33.25 46.62L33.25 46.62Q32.11 46.62 31.45 46.06Q30.79 45.50 30.79 44.44L30.79 44.44Q30.79 43.67 31.11 43.14Q31.43 42.61 32.00 42.19L32.00 42.19Q32.05 42.16 32.01 42.11L32.01 42.11Q31.49 41.42 31.34 41.07Q31.18 40.72 31.18 40.27L31.18 40.27Q31.18 39.25 31.84 38.63Q32.49 38.00 33.56 38.00L33.56 38.00Q34.28 38.00 34.85 38.30Q35.42 38.59 35.74 39.12Q36.07 39.65 36.07 40.33L36.07 40.33Q36.07 41.09 35.70 41.61Q35.33 42.13 34.71 42.56L34.71 42.56Q34.66 42.60 34.70 42.65L34.70 42.65Q34.75 42.72 34.87 42.86L34.87 42.86L35.37 43.50Q35.42 43.55 35.45 43.49L35.45 43.49Q35.80 43.06 36.01 42.60L36.01 42.60Q36.07 42.47 36.20 42.54L36.20 42.54L37.46 43.26Q37.58 43.34 37.52 43.45L37.52 43.45Q37.06 44.35 36.59 44.92L36.59 44.92Q36.56 44.96 36.58 45L36.58 45Q36.97 45.44 37.64 46.32L37.64 46.32ZM33.62 39.80Q33.41 39.80 33.29 39.95Q33.17 40.10 33.17 40.34L33.17 40.34Q33.17 40.52 33.23 40.67Q33.28 40.81 33.51 41.14L33.51 41.14Q33.55 41.17 33.59 41.15L33.59 41.15Q34.07 40.76 34.07 40.34L34.07 40.34Q34.07 40.10 33.94 39.95Q33.81 39.80 33.62 39.80L33.62 39.80ZM33.56 44.92Q33.79 44.88 34.07 44.75L34.07 44.75Q34.15 44.70 34.09 44.66L34.09 44.66L33.87 44.40L33.22 43.62Q33.19 43.58 33.14 43.61L33.14 43.61Q32.79 43.92 32.79 44.26L32.79 44.26Q32.79 44.53 32.98 44.74Q33.17 44.95 33.56 44.92L33.56 44.92ZM40.97 46.50Q40.91 46.50 40.87 46.46Q40.83 46.42 40.83 46.36L40.83 46.36L40.83 38.24Q40.83 38.18 40.87 38.14Q40.91 38.10 40.97 38.10L40.97 38.10L42.68 38.10Q42.74 38.10 42.78 38.14Q42.82 38.18 42.82 38.24L42.82 38.24L42.82 44.74Q42.82 44.80 42.88 44.80L42.88 44.80L45.33 44.80Q45.39 44.80 45.43 44.84Q45.47 44.88 45.47 44.94L45.47 44.94L45.47 46.36Q45.47 46.42 45.43 46.46Q45.39 46.50 45.33 46.50L45.33 46.50L40.97 46.50ZM56.55 46.50Q56.42 46.50 56.38 46.38L56.38 46.38L55.57 43.20Q55.55 43.15 55.51 43.15L55.51 43.15L55.33 43.15Q55.27 43.15 55.27 43.21L55.27 43.21L55.27 46.36Q55.27 46.42 55.22 46.46Q55.18 46.50 55.12 46.50L55.12 46.50L53.42 46.50Q53.36 46.50 53.32 46.46Q53.27 46.42 53.27 46.36L53.27 46.36L53.27 38.24Q53.27 38.18 53.32 38.14Q53.36 38.10 53.42 38.10L53.42 38.10L56.00 38.10Q56.69 38.10 57.23 38.43Q57.77 38.76 58.07 39.35Q58.36 39.95 58.36 40.70L58.36 40.70Q58.36 41.38 58.12 41.91Q57.87 42.44 57.43 42.77L57.43 42.77Q57.40 42.78 57.39 42.80Q57.38 42.82 57.39 42.84L57.39 42.84L58.42 46.33L58.43 46.38Q58.43 46.50 58.30 46.50L58.30 46.50L56.55 46.50ZM55.33 39.80Q55.27 39.80 55.27 39.86L55.27 39.86L55.27 41.57Q55.27 41.63 55.33 41.63L55.33 41.63L55.66 41.63Q55.99 41.63 56.18 41.39Q56.37 41.15 56.37 40.73L56.37 40.73Q56.37 40.28 56.18 40.04Q55.99 39.80 55.66 39.80L55.66 39.80L55.33 39.80ZM65.08 46.50Q64.94 46.50 64.93 46.37L64.93 46.37L64.77 45.32Q64.77 45.26 64.70 45.26L64.70 45.26L63.40 45.26Q63.33 45.26 63.33 45.32L63.33 45.32L63.19 46.37Q63.17 46.50 63.03 46.50L63.03 46.50L61.33 46.50Q61.17 46.50 61.21 46.34L61.21 46.34L62.95 38.23Q62.97 38.10 63.10 38.10L63.10 38.10L65.06 38.10Q65.19 38.10 65.21 38.23L65.21 38.23L66.94 46.34L66.95 46.39Q66.95 46.50 66.82 46.50L66.82 46.50L65.08 46.50ZM63.59 43.67Q63.59 43.73 63.64 43.73L63.64 43.73L64.45 43.73Q64.49 43.73 64.49 43.67L64.49 43.67L64.06 40.93Q64.05 40.88 64.03 40.88Q64.00 40.88 63.99 40.93L63.99 40.93L63.59 43.67ZM72.35 46.60Q71.21 46.60 70.53 45.92Q69.85 45.25 69.85 44.14L69.85 44.14L69.85 40.45Q69.85 39.32 70.53 38.66Q71.21 38.00 72.35 38.00L72.35 38.00Q73.49 38.00 74.18 38.66Q74.87 39.32 74.87 40.45L74.87 40.45L74.87 40.56Q74.87 40.62 74.83 40.66Q74.79 40.70 74.73 40.70L74.73 40.70L73.03 40.78Q72.88 40.78 72.88 40.63L72.88 40.63L72.88 40.31Q72.88 40.03 72.74 39.87Q72.59 39.71 72.35 39.71L72.35 39.71Q72.13 39.71 71.98 39.87Q71.84 40.03 71.84 40.31L71.84 40.31L71.84 44.30Q71.84 44.57 71.98 44.73Q72.13 44.89 72.35 44.89L72.35 44.89Q72.59 44.89 72.74 44.73Q72.88 44.57 72.88 44.30L72.88 44.30L72.88 43.96Q72.88 43.90 72.92 43.85Q72.97 43.81 73.03 43.81L73.03 43.81L74.73 43.88Q74.79 43.88 74.83 43.93Q74.87 43.97 74.87 44.03L74.87 44.03L74.87 44.14Q74.87 45.25 74.18 45.92Q73.49 46.60 72.35 46.60L72.35 46.60ZM78.13 46.50Q78.07 46.50 78.02 46.46Q77.98 46.42 77.98 46.36L77.98 46.36L77.98 38.24Q77.98 38.18 78.02 38.14Q78.07 38.10 78.13 38.10L78.13 38.10L79.83 38.10Q79.89 38.10 79.93 38.14Q79.97 38.18 79.97 38.24L79.97 38.24L79.97 46.36Q79.97 46.42 79.93 46.46Q79.89 46.50 79.83 46.50L79.83 46.50L78.13 46.50ZM86.66 38.24Q86.66 38.18 86.70 38.14Q86.74 38.10 86.80 38.10L86.80 38.10L88.48 38.10Q88.54 38.10 88.58 38.14Q88.63 38.18 88.63 38.24L88.63 38.24L88.63 46.36Q88.63 46.42 88.58 46.46Q88.54 46.50 88.48 46.50L88.48 46.50L86.57 46.50Q86.44 46.50 86.41 46.38L86.41 46.38L85.22 42.20Q85.21 42.17 85.18 42.16Q85.15 42.16 85.15 42.20L85.15 42.20L85.17 46.36Q85.17 46.42 85.13 46.46Q85.09 46.50 85.03 46.50L85.03 46.50L83.35 46.50Q83.29 46.50 83.24 46.46Q83.20 46.42 83.20 46.36L83.20 46.36L83.20 38.24Q83.20 38.18 83.24 38.14Q83.29 38.10 83.35 38.10L83.35 38.10L85.23 38.10Q85.36 38.10 85.40 38.22L85.40 38.22L86.60 42.42Q86.61 42.46 86.64 42.46Q86.67 42.46 86.67 42.41L86.67 42.41L86.66 38.24ZM94.28 46.60Q93.14 46.60 92.45 45.95Q91.77 45.31 91.77 44.23L91.77 44.23L91.77 40.36Q91.77 39.28 92.45 38.64Q93.14 38.00 94.28 38.00L94.28 38.00Q95.42 38.00 96.11 38.65Q96.80 39.30 96.80 40.38L96.80 40.38L96.80 40.82Q96.80 40.88 96.76 40.93Q96.71 40.97 96.65 40.97L96.65 40.97L94.95 40.97Q94.89 40.97 94.85 40.93Q94.81 40.88 94.81 40.82L94.81 40.82L94.81 40.36Q94.81 40.07 94.66 39.89Q94.52 39.71 94.28 39.71L94.28 39.71Q94.05 39.71 93.91 39.89Q93.76 40.07 93.76 40.36L93.76 40.36L93.76 44.24Q93.76 44.53 93.91 44.71Q94.05 44.89 94.28 44.89L94.28 44.89Q94.52 44.89 94.66 44.71Q94.81 44.53 94.81 44.24L94.81 44.24L94.81 43.48Q94.81 43.42 94.75 43.42L94.75 43.42L94.43 43.42Q94.37 43.42 94.33 43.37Q94.29 43.33 94.29 43.27L94.29 43.27L94.29 42Q94.29 41.94 94.33 41.90Q94.37 41.86 94.43 41.86L94.43 41.86L96.65 41.86Q96.71 41.86 96.76 41.90Q96.80 41.94 96.80 42L96.80 42L96.80 44.23Q96.80 45.31 96.11 45.95Q95.42 46.60 94.28 46.60L94.28 46.60Z";
+function crestEnamel() {
+  return canvasTex(960, 1056, g => {
+    g.scale(8, 8);
+    const inner = new Path2D(CREST_IN), line = new Path2D(CREST_LINE);
+    const sh = g.createLinearGradient(0, 0, 0, 132); sh.addColorStop(0, '#2a2320'); sh.addColorStop(0.55, '#171311'); sh.addColorStop(1, '#0c0a09');
+    g.fillStyle = sh; g.fill(inner);
+    g.save(); g.clip(line);
+    for (let x = 10; x < 110; x += 3.5) for (let r = 0; r < 3; r++) { g.fillStyle = ((x - 10) / 3.5 + r) % 2 < 1 ? '#efe7d8' : '#151210'; g.fillRect(x, 20 + r * 3.5, 3.5, 3.5); }
+    g.fillStyle = 'rgba(239,231,216,.6)'; g.fillRect(10, 31, 100, 1.4);
+    const rd = g.createLinearGradient(0, 96, 0, 105); rd.addColorStop(0, '#e6213f'); rd.addColorStop(1, '#a30c24');
+    g.fillStyle = rd; g.fillRect(10, 96, 100, 9);
+    g.restore();
+    g.lineWidth = 1.8; g.strokeStyle = '#c8102e'; g.stroke(line);
+    g.fillStyle = '#efe7d8'; g.textAlign = 'center'; g.font = '700 6.2px "Chakra Petch", ' + FONT;
+    g.fillText('E S T .  1 9 9 7', 60, 102.6);
+  });
+}
+async function crest3d(host) {
+  const { SVGLoader } = await import('./vendor/jsm/loaders/SVGLoader.js');
+  const shapesOf = d => {
+    const data = new SVGLoader().parse('<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '"/></svg>');
+    const out = [];
+    data.paths.forEach(p => SVGLoader.createShapes(p).forEach(sh => {
+      const pts = sh.extractPoints(12), f = v => new THREE.Vector2(v.x - 60, 67.5 - v.y);
+      const shape = new THREE.Shape(pts.shape.map(f));
+      pts.holes.forEach(h => shape.holes.push(new THREE.Path(h.map(f))));
+      out.push(shape);
+    }));
+    return out;
+  };
+  const st = makeStage(host, {
+    fov: 26, exposure: 1.1, envIntensity: 1.25, spin: 0,
+    onResize(s, w, h) { const d = (150 / 2) / Math.tan(13 * Math.PI / 180) * Math.max(1, 0.9 / (w / h)); s.camera.near = 10; s.camera.far = 3000; s.camera.position.set(0, 4, d); s.camera.lookAt(0, 0, 0); s.camera.updateProjectionMatrix(); },
+    update
+  });
+  if (!st) return;
+  const { scene } = st;
+  const key = new THREE.DirectionalLight(0xfff4e0, 1.4); key.position.set(-60, 80, 120); scene.add(key);
+  const sweep = new THREE.PointLight(0xffffff, 0, 400, 1.2); scene.add(sweep);
+  const redRim = new THREE.PointLight(0xff2a3c, 22000, 500, 2); redRim.position.set(90, -20, -60); scene.add(redRim);
+  const medal = new THREE.Group(); scene.add(medal);
+  const chrome = new THREE.MeshPhysicalMaterial({ color: 0xefe2c8, metalness: 1, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.15, envMapIntensity: 1.3 });
+  const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(shapesOf(CREST_OUT), { depth: 7, bevelEnabled: true, bevelThickness: 1.6, bevelSize: 1.4, bevelSegments: 4, curveSegments: 24 }), chrome);
+  rim.position.z = -7; medal.add(rim);
+  const enamelTex = crestEnamel(); enamelTex.repeat.set(1 / 120, 1 / 132); enamelTex.offset.set(0.5, 1 - 67.5 / 132);
+  const enamel = new THREE.Mesh(new THREE.ExtrudeGeometry(shapesOf(CREST_IN), { depth: 1.6, bevelEnabled: false, curveSegments: 24 }),
+    [new THREE.MeshPhysicalMaterial({ map: enamelTex, roughness: 0.35, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05 }), new THREE.MeshStandardMaterial({ color: 0x151210, roughness: 0.5 })]);
+  enamel.position.z = 0.4; medal.add(enamel);
+  const raised = (d, depth, bevel, z) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shapesOf(d), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 3, curveSegments: 10 }), chrome); m.position.z = z; medal.add(m); return m; };
+  raised(CREST_30, 3.2, 0.9, 2);
+  raised(CREST_RACING, 0.8, 0.25, 2);
+  // reflets dorés qui flottent autour
+  const glints = [];
+  for (let i = 0; i < (reduced ? 0 : 14); i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe2b0 }));
+    const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 40;
+    sp.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 120, Math.sin(a) * 30 - 10); sp.userData = { o: Math.random() * 6, f: 1 + Math.random() * 2 };
+    scene.add(sp); glints.push(sp);
+  }
+  host.classList.add('ready'); st.wake(); st.render();
+  let flip = 0;
+  st.canvas.addEventListener('click', e => { flip = 1; st.vel = 0; st.wake(); confetti(e.clientX, e.clientY, ['#c8102e', '#efe7d8', 'chk'], 80); });
+  function update(s, dt) {
+    if (flip > 0) { const k = Math.min(dt * 0.9, flip); flip -= k; s.yaw += Math.PI * 4 * k * (0.4 + flip * 1.6) / 1.2; }
+    else if (!s.dragging && performance.now() - s.idleAt > 2200) {
+      const target = Math.round(s.yaw / (Math.PI * 2)) * Math.PI * 2 + Math.sin(s.t * 0.6) * 0.45;
+      s.yaw += (target - s.yaw) * Math.min(1, dt * 1.5);
+    }
+    medal.rotation.y = s.yaw; medal.rotation.x = Math.sin(s.t * 0.8) * 0.06;
+    medal.position.y = Math.sin(s.t * 1.1) * 2.5;
+    const sw = (s.t * 0.35) % 2;
+    sweep.position.set(-180 + sw * 180, 60, 90); sweep.intensity = sw < 2 ? 90000 * Math.sin(Math.min(1, sw / 2) * Math.PI) : 0;
+    glints.forEach(g => { const k = Math.max(0, Math.sin(s.t * g.userData.f + g.userData.o)); g.material.opacity = k * k; g.scale.setScalar(6 + k * 10); });
+  }
+}
+
 /* ---------- Lancement paresseux : chaque scène démarre à l'approche ---------- */
-const SCENES = { hero3d: heroCar, helmet3d: helmet, trophy3d: trophy, pit: pitCar, marshals3d: marshals, track3d: circuit };
+const SCENES = { hero3d: heroCar, helmet3d: helmet, trophy3d: trophy, pit: pitCar, marshals3d: marshals, track3d: circuit, crest3d };
 const lazy = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return;
   lazy.unobserve(e.target);
