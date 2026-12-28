@@ -88,7 +88,7 @@ function confetti(x, y, colors, n = 140) {
   // écusson de l'en-tête : épaisseur de médaille (couches empilées), bascule au survol
   const crest = document.getElementById('crest-btn');
   if (crest && !reduced) {
-    const box = document.createElement('span'); box.className = 'crest3d-hd';
+    const box = document.createElement('span'); box.className = 'crest3d-hd'; box.id = 'crestHd';
     crest.parentNode.insertBefore(box, crest);
     for (let i = 7; i >= 1; i--) {
       const l = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -301,9 +301,11 @@ function makeStage(host, opts) {
 
   /* boucle : uniquement quand la scène est visible et l'onglet actif */
   let running = false, last = 0;
+  const minGap = opts.fps ? 1000 / opts.fps - 2 : 0;
   function frame(now) {
     if (!st.visible || document.hidden) { running = false; return; }
     requestAnimationFrame(frame);
+    if (minGap && now - last < minGap) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; st.t += dt;
     if (!st.dragging) {
       st.yaw += st.vel * dt; st.vel *= Math.pow(0.04, dt);
@@ -1234,7 +1236,7 @@ function crestEnamel() {
     g.fillText('E S T .  1 9 9 7', 60, 102.6);
   });
 }
-async function crest3d(host) {
+async function crest3d(host, mini = false) {
   const { SVGLoader } = await import('./vendor/jsm/loaders/SVGLoader.js');
   const shapesOf = d => {
     const data = new SVGLoader().parse('<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '"/></svg>');
@@ -1248,53 +1250,59 @@ async function crest3d(host) {
     return out;
   };
   const st = makeStage(host, {
-    fov: 26, exposure: 1.1, envIntensity: 1.25, spin: 0,
-    onResize(s, w, h) { const d = (150 / 2) / Math.tan(13 * Math.PI / 180) * Math.max(1, 0.9 / (w / h)); s.camera.near = 10; s.camera.far = 3000; s.camera.position.set(0, 4, d); s.camera.lookAt(0, 0, 0); s.camera.updateProjectionMatrix(); },
+    fov: mini ? 18 : 26, exposure: 0.82, envIntensity: 0.7, spin: 0, fps: mini ? 30 : 0,
+    onResize(s, w, h) {
+      const half = mini ? 66 : 75, d = half / Math.tan((mini ? 9 : 13) * Math.PI / 180) * Math.max(1, (mini ? 0.82 : 0.9) / (w / h));
+      s.camera.near = 10; s.camera.far = 4000; s.camera.position.set(0, mini ? 0 : 4, d); s.camera.lookAt(0, 0, 0); s.camera.updateProjectionMatrix();
+    },
     update
   });
   if (!st) return;
   const { scene } = st;
-  const key = new THREE.DirectionalLight(0xfff4e0, 1.4); key.position.set(-60, 80, 120); scene.add(key);
-  const sweep = new THREE.PointLight(0xffffff, 0, 400, 1.2); scene.add(sweep);
-  const redRim = new THREE.PointLight(0xff2a3c, 22000, 500, 2); redRim.position.set(90, -20, -60); scene.add(redRim);
+  const key = new THREE.DirectionalLight(0xfff4e0, 0.8); key.position.set(-60, 80, 120); scene.add(key);
+  const sweep = new THREE.PointLight(0xfff2dc, 0, 420, 1.4); scene.add(sweep);
+  const redRim = new THREE.PointLight(0xff2a3c, mini ? 6000 : 9000, 500, 2); redRim.position.set(90, -20, -60); scene.add(redRim);
   const medal = new THREE.Group(); scene.add(medal);
-  const chrome = new THREE.MeshPhysicalMaterial({ color: 0xefe2c8, metalness: 1, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.15, envMapIntensity: 1.3 });
+  const chrome = new THREE.MeshPhysicalMaterial({ color: 0xcdbfa4, metalness: 1, roughness: 0.32, clearcoat: 0.2, clearcoatRoughness: 0.3, envMapIntensity: 0.95 });
   const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(shapesOf(CREST_OUT), { depth: 7, bevelEnabled: true, bevelThickness: 1.6, bevelSize: 1.4, bevelSegments: 4, curveSegments: 24 }), chrome);
   rim.position.z = -7; medal.add(rim);
   const enamelTex = crestEnamel(); enamelTex.repeat.set(1 / 120, 1 / 132); enamelTex.offset.set(0.5, 1 - 67.5 / 132);
   const enamel = new THREE.Mesh(new THREE.ExtrudeGeometry(shapesOf(CREST_IN), { depth: 1.6, bevelEnabled: false, curveSegments: 24 }),
-    [new THREE.MeshPhysicalMaterial({ map: enamelTex, roughness: 0.35, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05 }), new THREE.MeshStandardMaterial({ color: 0x151210, roughness: 0.5 })]);
+    [new THREE.MeshPhysicalMaterial({ map: enamelTex, roughness: 0.45, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.45 }), new THREE.MeshStandardMaterial({ color: 0x151210, roughness: 0.6 })]);
   enamel.position.z = 0.4; medal.add(enamel);
   const raised = (d, depth, bevel, z) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shapesOf(d), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 3, curveSegments: 10 }), chrome); m.position.z = z; medal.add(m); return m; };
   raised(CREST_30, 3.2, 0.9, 2);
   raised(CREST_RACING, 0.8, 0.25, 2);
-  // reflets dorés qui flottent autour
+  // quelques reflets dorés discrets autour de la grande médaille
   const glints = [];
-  for (let i = 0; i < (reduced ? 0 : 14); i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe2b0 }));
-    const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 40;
-    sp.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 120, Math.sin(a) * 30 - 10); sp.userData = { o: Math.random() * 6, f: 1 + Math.random() * 2 };
+  for (let i = 0; i < (reduced || mini ? 0 : 10); i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xd9b67a }));
+    const a = Math.random() * Math.PI * 2, r = 75 + Math.random() * 40;
+    sp.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 120, Math.sin(a) * 30 - 10); sp.userData = { o: Math.random() * 6, f: 0.8 + Math.random() * 1.4 };
     scene.add(sp); glints.push(sp);
   }
   host.classList.add('ready'); st.wake(); st.render();
   let flip = 0;
-  st.canvas.addEventListener('click', e => { flip = 1; st.vel = 0; st.wake(); confetti(e.clientX, e.clientY, ['#c8102e', '#efe7d8', 'chk'], 80); });
+  (mini ? host : st.canvas).addEventListener('click', e => {
+    flip = 1; st.vel = 0; st.wake();
+    if (!mini) confetti(e.clientX, e.clientY, ['#c8102e', '#efe7d8', 'chk'], 80);
+  });
   function update(s, dt) {
     if (flip > 0) { const k = Math.min(dt * 0.9, flip); flip -= k; s.yaw += Math.PI * 4 * k * (0.4 + flip * 1.6) / 1.2; }
     else if (!s.dragging && performance.now() - s.idleAt > 2200) {
-      const target = Math.round(s.yaw / (Math.PI * 2)) * Math.PI * 2 + Math.sin(s.t * 0.6) * 0.45;
+      const target = Math.round(s.yaw / (Math.PI * 2)) * Math.PI * 2 + Math.sin(s.t * 0.6) * (mini ? 0.38 : 0.45);
       s.yaw += (target - s.yaw) * Math.min(1, dt * 1.5);
     }
     medal.rotation.y = s.yaw; medal.rotation.x = Math.sin(s.t * 0.8) * 0.06;
-    medal.position.y = Math.sin(s.t * 1.1) * 2.5;
-    const sw = (s.t * 0.35) % 2;
-    sweep.position.set(-180 + sw * 180, 60, 90); sweep.intensity = sw < 2 ? 90000 * Math.sin(Math.min(1, sw / 2) * Math.PI) : 0;
-    glints.forEach(g => { const k = Math.max(0, Math.sin(s.t * g.userData.f + g.userData.o)); g.material.opacity = k * k; g.scale.setScalar(6 + k * 10); });
+    if (!mini) medal.position.y = Math.sin(s.t * 1.1) * 2.5;
+    // reflet doux qui balaie la médaille, sans flash
+    const sw = (s.t * 0.22) % 1;
+    sweep.position.set(-160 + sw * 320, 50, 110); sweep.intensity = 8000 * Math.pow(Math.sin(sw * Math.PI), 2);
+    glints.forEach(g => { const k = Math.max(0, Math.sin(s.t * g.userData.f + g.userData.o)); g.material.opacity = k * k * 0.55; g.scale.setScalar(5 + k * 7); });
   }
 }
-
 /* ---------- Lancement paresseux : chaque scène démarre à l'approche ---------- */
-const SCENES = { hero3d: heroCar, helmet3d: helmet, trophy3d: trophy, pit: pitCar, marshals3d: marshals, track3d: circuit, crest3d };
+const SCENES = { hero3d: heroCar, helmet3d: helmet, trophy3d: trophy, pit: pitCar, marshals3d: marshals, track3d: circuit, crest3d, crestHd: el => crest3d(el, true) };
 const lazy = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return;
   lazy.unobserve(e.target);
